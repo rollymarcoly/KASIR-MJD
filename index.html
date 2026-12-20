@@ -627,7 +627,7 @@
         });
 
        unsubHistory = onSnapshot(collection(db, "history"), (snap) => {
-  window.history = snap.docs
+window.salesHistory = snap.docs
     .map(d => d.data())
     .sort((a, b) => (b.id || 0) - (a.id || 0));
   if (window.renderHistory) window.renderHistory();
@@ -988,7 +988,7 @@
     }
 
     function reprintReceipt(id) {
-      const trx = window.history.find(h => String(h.id) === String(id));
+      const trx = window.salesHistory.find(h => String(h.id) === String(id));
       if (trx) showReceipt(trx);
     }
 
@@ -1085,7 +1085,7 @@
     };
 
     // ======= RIWAYAT & EXPORT CSV =======
-    window.renderHistory = function() {
+   window.salesHistory = function() {
       const totalAmount = window.history.reduce((sum, h) => sum + h.total, 0);
       const totalProfit = window.history.reduce((sum, h) => sum + (h.profit || 0), 0);
       document.getElementById("totalSalesAmount").textContent = formatRp(totalAmount);
@@ -1115,24 +1115,24 @@
       `).join("");
     };
 
-    function exportCSV() {
-      if (!window.history.length) {
-        alert("Belum ada transaksi untuk di-export.");
-        return;
-      }
-      let csv = "No,Waktu,Kasir,Barang,Total,Untung,Bayar,Kembalian\n";
-      window.history.forEach(trx => {
-        const itemsText = trx.items.map(i => `${i.name} x${i.qty}`).join(" | ");
-        csv += `"#${String(trx.id).slice(-6)}","${trx.time}","${trx.cashier}","${itemsText}",${trx.total},${trx.profit || 0},${trx.paid},${trx.change}\n`;
-      });
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "laporan-kasir-mjd.csv";
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+  function exportCSV() {
+  if (!window.salesHistory || !window.salesHistory.length) {
+    alert("Belum ada transaksi untuk di-export.");
+    return;
+  }
+  let csv = "No,Waktu,Kasir,Barang,Total,Untung,Bayar,Kembalian\n";
+  window.salesHistory.forEach(trx => {
+    const itemsText = trx.items.map(i => `${i.name} x${i.qty}`).join(" | ");
+    csv += `"#${String(trx.id).slice(-6)}","${trx.time}","${trx.cashier}","${itemsText}",${trx.total},${trx.profit || 0},${trx.paid},${trx.change}\n`;
+  });
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "laporan-kasir-mjd.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
   </script>
 </body>
 </html>
