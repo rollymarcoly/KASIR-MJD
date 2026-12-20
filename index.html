@@ -16,6 +16,7 @@
       --muted: #627066;
       --danger: #c62828;
       --border: #dfe6e1;
+      --warning: #b26a00;
     }
 
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -53,7 +54,7 @@
     }
     .tabs button {
       flex: 1; padding: 12px 4px; border: 0; background: none;
-      font-weight: 600; font-size: 13px; color: var(--muted);
+      font-weight: 600; font-size: 12px; color: var(--muted);
       border-bottom: 3px solid transparent; cursor: pointer;
     }
     .tabs button.active { color: var(--primary); border-bottom-color: var(--primary); }
@@ -133,6 +134,10 @@
       padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
       background: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
     }
+    .btn-warning {
+      padding: 7px 10px; border-radius: 8px; border: 1px solid #f0d090;
+      background: #fff8e6; color: var(--warning); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
     .btn-danger {
       padding: 7px 10px; border-radius: 8px; border: 1px solid #f2c6c6;
       background: #fff5f5; color: var(--danger); font-size: 12px; font-weight: 600; cursor: pointer;
@@ -167,6 +172,11 @@
     .scan-notice {
       font-size: 12px; color: var(--primary-dark); background: var(--accent);
       padding: 8px 10px; border-radius: 8px; margin-top: 8px; display: none;
+    }
+    .edit-banner {
+      background: #fff8e6; border: 1px solid #f0d090; color: var(--warning);
+      padding: 10px 12px; border-radius: 10px; font-size: 13px;
+      margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
     }
 
     #receiptContent {
@@ -222,12 +232,17 @@
 
     <nav class="tabs">
       <button id="tab-kasir" class="active" onclick="switchTab('kasir')">Kasir</button>
-      <button id="tab-stok" onclick="switchTab('stok')">Stok & Barang</button>
+      <button id="tab-stok" onclick="switchTab('stok')">Stok</button>
+      <button id="tab-pengeluaran" onclick="switchTab('pengeluaran')">Pengeluaran</button>
       <button id="tab-riwayat" onclick="switchTab('riwayat')">Riwayat</button>
     </nav>
 
     <!-- TAB KASIR -->
     <main id="view-kasir" class="container">
+      <div id="editTrxBanner" class="edit-banner hidden">
+        <span id="editTrxText">Mode Tukar Barang</span>
+        <button class="btn-outline" onclick="cancelEditTrx()">Batal</button>
+      </div>
       <div class="search-box">
         <input id="searchInput" type="text" placeholder="Cari nama / scan barcode..." oninput="renderProducts()" onkeypress="handleBarcodeEnter(event)" autofocus />
         <button class="btn-scan" onclick="openScanner('kasir')">Scan</button>
@@ -293,16 +308,47 @@
       <div id="manageProductList"></div>
     </section>
 
+    <!-- TAB PENGELUARAN -->
+    <section id="view-pengeluaran" class="container hidden">
+      <div class="card">
+        <h3>Catat Pengeluaran Toko</h3>
+        <div class="form-group">
+          <label>Keterangan Pengeluaran</label>
+          <input id="exNote" type="text" placeholder="Contoh: Beli bensin / Makan siang / Listrik" />
+        </div>
+        <div class="form-group">
+          <label>Nominal (Rp)</label>
+          <input id="exAmount" type="number" inputmode="numeric" placeholder="Contoh: 25000" />
+        </div>
+        <button class="btn-primary" onclick="saveExpense()">Simpan Pengeluaran</button>
+      </div>
+      <div class="card">
+        <div class="summary-row" style="margin:0;">
+          <span>Total Pengeluaran Tercatat</span>
+          <strong id="totalExpenseOnly" style="color:var(--danger);">Rp 0</strong>
+        </div>
+      </div>
+      <div id="expenseList"></div>
+    </section>
+
     <!-- TAB RIWAYAT -->
     <section id="view-riwayat" class="container hidden">
       <div class="card">
         <div class="summary-row">
-          <span>Total Penjualan Tercatat</span>
+          <span>Total Penjualan (Omzet)</span>
           <strong id="totalSalesAmount">Rp 0</strong>
         </div>
         <div class="summary-row">
-          <span>Total Untung (Laba)</span>
+          <span>Total Untung Kotor (Laba)</span>
           <strong id="totalProfitAmount" style="color:var(--primary);">Rp 0</strong>
+        </div>
+        <div class="summary-row">
+          <span>Total Pengeluaran</span>
+          <strong id="totalExpenseInHistory" style="color:var(--danger);">Rp 0</strong>
+        </div>
+        <div class="summary-row summary-total" style="margin-bottom:4px;">
+          <span>Untung Bersih</span>
+          <strong id="netProfitAmount" style="color:var(--primary-dark);">Rp 0</strong>
         </div>
         <div class="summary-row">
           <span>Jumlah Transaksi</span>
@@ -383,6 +429,7 @@
 
     let unsubProducts = null;
     let unsubHistory = null;
+    let unsubExpenses = null;
 
     window.doLogin = async function() {
       const email = document.getElementById("loginUser").value.trim();
@@ -430,12 +477,21 @@
             .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
           if (window.renderHistory) window.renderHistory();
         });
+
+        unsubExpenses = onSnapshot(collection(db, "expenses"), (snap) => {
+          window.expenses = snap.docs
+            .map(d => d.data())
+            .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+          if (window.renderExpenses) window.renderExpenses();
+          if (window.renderHistory) window.renderHistory();
+        });
       } else {
         window.activeCashierEmail = "";
         document.getElementById("loginScreen").classList.remove("hidden");
         document.getElementById("appWrapper").classList.add("hidden");
         if (unsubProducts) unsubProducts();
         if (unsubHistory) unsubHistory();
+        if (unsubExpenses) unsubExpenses();
       }
     });
 
@@ -450,17 +506,31 @@
     window.saveTransactionToCloud = async function(trxObj) {
       await setDoc(doc(db, "history", String(trxObj.id)), trxObj);
     };
+
+    window.deleteTransactionFromCloud = async function(id) {
+      await deleteDoc(doc(db, "history", String(id)));
+    };
+
+    window.saveExpenseToCloud = async function(exObj) {
+      await setDoc(doc(db, "expenses", String(exObj.id)), exObj);
+    };
+
+    window.deleteExpenseFromCloud = async function(id) {
+      await deleteDoc(doc(db, "expenses", String(id)));
+    };
   </script>
 
   <!-- LOGIKA APLIKASI KASIR -->
   <script>
     const STORE_NAME = "MANDIRI JAYA DIESEL";
-    const STORE_DESC = "Jl. Syekh Quro Jl. Buahaseum, wadas, Kec. Lemahabang, Karawang, Jawa Barat 41383 • WA 082246052369";
+    const STORE_DESC = "Sparepart Pertanian, Mesin & Stok";
 
     window.products = [];
     window.salesHistory = [];
+    window.expenses = [];
     window.activeCashierEmail = "";
     let cart = [];
+    let editingTrxId = null;
     let selectedCategory = "Semua";
     let html5QrCode = null;
     let scannerMode = "kasir";
@@ -563,12 +633,13 @@
 
     function switchTab(tab) {
       stopScanner();
-      ["kasir", "stok", "riwayat"].forEach(t => {
+      ["kasir", "stok", "pengeluaran", "riwayat"].forEach(t => {
         document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
         document.getElementById("tab-" + t).classList.toggle("active", t === tab);
       });
       if (tab === "kasir") { renderChips(); renderProducts(); document.getElementById("searchInput").focus(); }
       if (tab === "stok") renderManageProducts();
+      if (tab === "pengeluaran") renderExpenses();
       if (tab === "riwayat") renderHistory();
       updateCartBar();
     }
@@ -596,7 +667,7 @@
 
       const list = document.getElementById("productList");
       if (!filtered.length) {
-        list.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada barang. Tambah di tab Stok & Barang.</p></div>`;
+        list.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada barang. Tambah di tab Stok.</p></div>`;
         return;
       }
 
@@ -733,25 +804,65 @@
 
       const profit = cart.reduce((sum, i) => sum + ((i.price - (i.cost || 0)) * i.qty), 0);
       const trx = {
-        id: Date.now(),
+        id: editingTrxId ? Number(editingTrxId) : Date.now(),
         time: new Date().toLocaleString("id-ID"),
         cashier: window.activeCashierEmail || "Kasir",
         items: cart.map(i => ({ ...i })),
         total,
         profit,
         paid,
-        change: paid - total
+        change: paid - total,
+        note: editingTrxId ? "Hasil Tukar Barang" : ""
       };
 
       await window.saveTransactionToCloud(trx);
       cart = [];
+      editingTrxId = null;
+      document.getElementById("editTrxBanner").classList.add("hidden");
       toggleCheckoutModal(false);
       updateCartBar();
       showReceipt(trx);
     }
 
+    // ======= TUKAR / GANTI BARANG =======
+    async function exchangeTransaction(id) {
+      const trx = window.salesHistory.find(h => String(h.id) === String(id));
+      if (!trx) return;
+      if (!confirm("Tukar / ganti barang di transaksi #" + String(trx.id).slice(-6) + "?\nStok barang lama akan dikembalikan dan masuk ke keranjang agar bisa diubah.")) return;
+
+      // Kembalikan stok barang lama ke Firestore
+      for (const item of (trx.items || [])) {
+        const prod = window.products.find(p => String(p.id) === String(item.id));
+        if (prod) {
+          const restored = { ...prod, stock: prod.stock + item.qty };
+          await window.saveProductToCloud(restored);
+        }
+      }
+
+      // Masukkan barang lama ke keranjang
+      cart = (trx.items || []).map(i => ({ ...i }));
+      editingTrxId = trx.id;
+
+      // Hapus transaksi lama sementara (akan ditimpa dengan ID sama saat selesai checkout)
+      await window.deleteTransactionFromCloud(trx.id);
+
+      document.getElementById("editTrxText").textContent = "Mode Tukar Barang (#" + String(trx.id).slice(-6) + ")";
+      document.getElementById("editTrxBanner").classList.remove("hidden");
+      switchTab("kasir");
+      toggleCheckoutModal(true);
+    }
+
+    async function cancelEditTrx() {
+      if (!confirm("Batalkan mode tukar barang?")) return;
+      cart = [];
+      editingTrxId = null;
+      document.getElementById("editTrxBanner").classList.add("hidden");
+      updateCartBar();
+      renderProducts();
+    }
+
     function showReceipt(trx) {
-      const itemsHtml = trx.items.map(i => `
+      const itemsHtml = (trx.items || []).map(i => `
         <div style="margin-bottom:4px;">
           <div>${i.name}</div>
           <div class="receipt-row">
@@ -770,6 +881,7 @@
         <div>Waktu : ${trx.time}</div>
         <div>Kasir : ${trx.cashier || "Kasir"}</div>
         <div>No.   : #${String(trx.id).slice(-6)}</div>
+        ${trx.note ? `<div>Ket.  : ${trx.note}</div>` : ""}
         <div class="receipt-line"></div>
         ${itemsHtml}
         <div class="receipt-line"></div>
@@ -795,6 +907,7 @@
       window.print();
     }
 
+    // ======= STOK =======
     async function saveProduct() {
       const name = document.getElementById("pName").value.trim();
       const code = document.getElementById("pCode").value.trim();
@@ -811,12 +924,7 @@
 
       const productObj = {
         id: editId ? editId : String(Date.now()),
-        name,
-        code,
-        category,
-        cost,
-        price,
-        stock
+        name, code, category, cost, price, stock
       };
 
       await window.saveProductToCloud(productObj);
@@ -878,12 +986,66 @@
       `).join("");
     };
 
+    // ======= PENGELUARAN =======
+    async function saveExpense() {
+      const note = document.getElementById("exNote").value.trim();
+      const amount = Number(document.getElementById("exAmount").value);
+      if (!note || amount <= 0) {
+        alert("Lengkapi keterangan dan nominal pengeluaran.");
+        return;
+      }
+      const exObj = {
+        id: Date.now(),
+        time: new Date().toLocaleString("id-ID"),
+        cashier: window.activeCashierEmail || "Kasir",
+        note,
+        amount
+      };
+      await window.saveExpenseToCloud(exObj);
+      document.getElementById("exNote").value = "";
+      document.getElementById("exAmount").value = "";
+    }
+
+    async function deleteExpense(id) {
+      if (!confirm("Hapus catatan pengeluaran ini?")) return;
+      await window.deleteExpenseFromCloud(id);
+    }
+
+    window.renderExpenses = function() {
+      const list = window.expenses || [];
+      const total = list.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      document.getElementById("totalExpenseOnly").textContent = formatRp(total);
+
+      const el = document.getElementById("expenseList");
+      if (!list.length) {
+        el.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada pengeluaran.</p></div>`;
+        return;
+      }
+      el.innerHTML = list.map(ex => `
+        <div class="product-card">
+          <div>
+            <div class="p-name">${ex.note}</div>
+            <div class="p-meta">${ex.time} • ${ex.cashier || "Kasir"}</div>
+            <div class="p-price" style="color:var(--danger);">- ${formatRp(ex.amount)}</div>
+          </div>
+          <button class="btn-danger" onclick="deleteExpense('${ex.id}')">Hapus</button>
+        </div>
+      `).join("");
+    };
+
+    // ======= RIWAYAT & CSV =======
     window.renderHistory = function() {
       const list = window.salesHistory || [];
+      const exList = window.expenses || [];
       const totalAmount = list.reduce((sum, h) => sum + Number(h.total || 0), 0);
       const totalProfit = list.reduce((sum, h) => sum + Number(h.profit || 0), 0);
+      const totalExpense = exList.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const netProfit = totalProfit - totalExpense;
+
       document.getElementById("totalSalesAmount").textContent = formatRp(totalAmount);
       document.getElementById("totalProfitAmount").textContent = formatRp(totalProfit);
+      document.getElementById("totalExpenseInHistory").textContent = "- " + formatRp(totalExpense);
+      document.getElementById("netProfitAmount").textContent = formatRp(netProfit);
       document.getElementById("totalSalesCount").textContent = list.length + " trx";
 
       const el = document.getElementById("historyList");
@@ -894,13 +1056,16 @@
 
       el.innerHTML = list.map(trx => `
         <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <div>
               <div style="font-size:12px;color:var(--muted);">${trx.time} • ${trx.cashier || "Kasir"}</div>
               <div style="font-weight:800;font-size:15px;margin-top:2px;">${formatRp(trx.total)}</div>
-              <div style="font-size:12px;color:var(--primary);font-weight:600;">Untung: ${formatRp(trx.profit || 0)}</div>
+              <div style="font-size:12px;color:var(--primary);font-weight:600;">Untung: ${formatRp(trx.profit || 0)} ${trx.note ? "• " + trx.note : ""}</div>
             </div>
-            <button class="btn-outline" onclick="reprintReceipt('${trx.id}')">Struk</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <button class="btn-warning" onclick="exchangeTransaction('${trx.id}')">Tukar / Edit</button>
+              <button class="btn-outline" onclick="reprintReceipt('${trx.id}')">Struk</button>
+            </div>
           </div>
           <div style="font-size:12px;color:var(--muted);margin-top:6px;">
             ${(trx.items || []).map(i => `${i.name} (${i.qty})`).join(", ")}
@@ -911,14 +1076,17 @@
 
     function exportCSV() {
       const list = window.salesHistory || [];
-      if (!list.length) {
-        alert("Belum ada transaksi untuk di-export.");
+      if (!list.length && !(window.expenses || []).length) {
+        alert("Belum ada data untuk di-export.");
         return;
       }
-      let csv = "No,Waktu,Kasir,Barang,Total,Untung,Bayar,Kembalian\n";
+      let csv = "Jenis,No,Waktu,Kasir,Keterangan/Barang,Total,Untung,Bayar,Kembalian\n";
       list.forEach(trx => {
         const itemsText = (trx.items || []).map(i => `${i.name} x${i.qty}`).join(" | ");
-        csv += `"#${String(trx.id).slice(-6)}","${trx.time}","${trx.cashier}","${itemsText}",${trx.total},${trx.profit || 0},${trx.paid},${trx.change}\n`;
+        csv += `"Penjualan","#${String(trx.id).slice(-6)}","${trx.time}","${trx.cashier}","${itemsText}",${trx.total},${trx.profit || 0},${trx.paid},${trx.change}\n`;
+      });
+      (window.expenses || []).forEach(ex => {
+        csv += `"Pengeluaran","-","${ex.time}","${ex.cashier}","${ex.note}",-${ex.amount},0,0,0\n`;
       });
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
