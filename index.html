@@ -207,4 +207,904 @@
     <div class="login-card">
       <h2>Login Kasir MJD</h2>
       <p>Masuk dengan akun Firebase Anda</p>
-      <div class
+      <div class="form-group">
+        <label>Email</label>
+        <input id="loginUser" type="email" placeholder="Contoh: owner@mjd.com" autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input id="loginPass" type="password" placeholder="Masukkan password" onkeypress="if(event.key==='Enter') doLogin()" />
+      </div>
+      <div id="loginError" style="color:var(--danger);font-size:12px;margin-bottom:10px;display:none;">Email atau password salah.</div>
+      <button class="btn-primary" id="btnLogin" onclick="doLogin()">Masuk</button>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appWrapper" class="hidden">
+    <header>
+      <div>
+        <h1>Kasir Mandiri Jaya Diesel</h1>
+        <p id="activeUserText">Memuat akun...</p>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Keluar</button>
+    </header>
+
+    <nav class="tabs">
+      <button id="tab-kasir" class="active" onclick="switchTab('kasir')">Kasir</button>
+      <button id="tab-stok" onclick="switchTab('stok')">Stok</button>
+      <button id="tab-pengeluaran" onclick="switchTab('pengeluaran')">Pengeluaran</button>
+      <button id="tab-riwayat" onclick="switchTab('riwayat')">Riwayat</button>
+    </nav>
+
+    <!-- TAB KASIR -->
+    <main id="view-kasir" class="container">
+      <div id="editTrxBanner" class="edit-banner hidden">
+        <span id="editTrxText">Mode Tukar Barang</span>
+        <button class="btn-outline" onclick="cancelEditTrx()">Batal</button>
+      </div>
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="Cari nama / scan barcode..." oninput="renderProducts()" onkeypress="handleBarcodeEnter(event)" autofocus />
+        <button class="btn-scan" onclick="openScanner('kasir')">Scan</button>
+      </div>
+      <div id="scanNotice" class="scan-notice"></div>
+      <div id="scannerBox" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13px;">Arahkan kamera ke barcode</strong>
+          <button class="btn-danger" onclick="stopScanner()">Tutup</button>
+        </div>
+        <div id="reader"></div>
+      </div>
+      <div class="chips" id="categoryChips"></div>
+      <div id="productList"></div>
+    </main>
+
+    <!-- TAB STOK & BARANG -->
+    <section id="view-stok" class="container hidden">
+      <div class="card">
+        <h3 id="formTitle">Tambah Barang / Sparepart</h3>
+        <input type="hidden" id="editId" />
+        <div class="form-group">
+          <label>Nama Barang / Tipe Mesin</label>
+          <input id="pName" type="text" placeholder="Contoh: V-Belt B-52 / Pompa Air 2 Inch" />
+        </div>
+        <div class="form-group">
+          <label>Kode / Barcode</label>
+          <div class="input-with-btn">
+            <input id="pCode" type="text" placeholder="Scan atau ketik kode barang" />
+            <button class="btn-scan" type="button" onclick="openScanner('stok')">Scan</button>
+          </div>
+        </div>
+        <div id="scannerBoxStok" class="hidden" style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12px;">Scan barcode untuk kode barang</strong>
+            <button class="btn-danger" type="button" onclick="stopScanner()">Tutup</button>
+          </div>
+          <div id="readerStok"></div>
+        </div>
+        <div class="form-group">
+          <label>Kategori</label>
+          <select id="pCategory">
+            <option value="Sparepart">Sparepart</option>
+            <option value="Mesin">Mesin</option>
+            <option value="Oli & Cairan">Oli & Cairan</option>
+            <option value="Alat">Alat</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Harga Modal / Beli (Rp)</label>
+          <input id="pCost" type="number" inputmode="numeric" placeholder="Contoh: 35000" />
+        </div>
+        <div class="form-group">
+          <label>Harga Jual (Rp)</label>
+          <input id="pPrice" type="number" inputmode="numeric" placeholder="Contoh: 45000" />
+        </div>
+        <div class="form-group">
+          <label>Stok Awal</label>
+          <input id="pStock" type="number" inputmode="numeric" placeholder="Contoh: 10" />
+        </div>
+        <button class="btn-primary" onclick="saveProduct()">Simpan Barang</button>
+      </div>
+      <div id="manageProductList"></div>
+    </section>
+
+    <!-- TAB PENGELUARAN -->
+    <section id="view-pengeluaran" class="container hidden">
+      <div class="card">
+        <h3>Catat Pengeluaran Toko</h3>
+        <div class="form-group">
+          <label>Keterangan Pengeluaran</label>
+          <input id="exNote" type="text" placeholder="Contoh: Beli bensin / Makan siang / Listrik" />
+        </div>
+        <div class="form-group">
+          <label>Nominal (Rp)</label>
+          <input id="exAmount" type="number" inputmode="numeric" placeholder="Contoh: 25000" />
+        </div>
+        <button class="btn-primary" onclick="saveExpense()">Simpan Pengeluaran</button>
+      </div>
+      <div class="card">
+        <div class="summary-row" style="margin:0;">
+          <span>Total Pengeluaran Tercatat</span>
+          <strong id="totalExpenseOnly" style="color:var(--danger);">Rp 0</strong>
+        </div>
+      </div>
+      <div id="expenseList"></div>
+    </section>
+
+    <!-- TAB RIWAYAT -->
+    <section id="view-riwayat" class="container hidden">
+      <div class="card">
+        <div class="summary-row">
+          <span>Total Penjualan (Omzet)</span>
+          <strong id="totalSalesAmount">Rp 0</strong>
+        </div>
+        <div class="summary-row">
+          <span>Total Untung Kotor (Laba)</span>
+          <strong id="totalProfitAmount" style="color:var(--primary);">Rp 0</strong>
+        </div>
+        <div class="summary-row">
+          <span>Total Pengeluaran</span>
+          <strong id="totalExpenseInHistory" style="color:var(--danger);">Rp 0</strong>
+        </div>
+        <div class="summary-row summary-total" style="margin-bottom:4px;">
+          <span>Untung Bersih</span>
+          <strong id="netProfitAmount" style="color:var(--primary-dark);">Rp 0</strong>
+        </div>
+        <div class="summary-row">
+          <span>Jumlah Transaksi</span>
+          <strong id="totalSalesCount">0 trx</strong>
+        </div>
+        <button class="btn-outline" style="width:100%;margin-top:8px;" onclick="exportCSV()">Download Laporan CSV</button>
+      </div>
+      <div id="historyList"></div>
+    </section>
+
+    <!-- BAR KERANJANG BAWAH -->
+    <div class="cart-bar">
+      <div>
+        <div style="font-size:12px;opacity:0.9;" id="cartCountText">0 item</div>
+        <div style="font-size:16px;font-weight:800;" id="cartTotalText">Rp 0</div>
+      </div>
+      <button onclick="openCheckout()">Keranjang</button>
+    </div>
+
+    <!-- MODAL CHECKOUT -->
+    <div id="checkoutModal" class="modal-backdrop" onclick="closeCheckout(event)">
+      <div class="modal-sheet" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <h2>Keranjang & Pembayaran</h2>
+          <button class="btn-outline" onclick="toggleCheckoutModal(false)">Tutup</button>
+        </div>
+        <div id="cartItemsContainer"></div>
+        <div class="summary-row summary-total">
+          <span>Total Tagihan</span>
+          <span id="modalTotal">Rp 0</span>
+        </div>
+        <div class="form-group" style="margin-top:10px;">
+          <label>Nama Pembeli (opsional)</label>
+          <input id="buyerNameInput" type="text" placeholder="Contoh: Pak Budi / Bengkel Jaya" />
+        </div>
+        <div class="form-group">
+          <label>Uang Diterima (Rp)</label>
+          <input id="payInput" type="number" inputmode="numeric" placeholder="Masukkan uang pembeli" oninput="updateChange()" />
+        </div>
+        <div class="summary-row">
+          <span>Kembalian</span>
+          <strong id="changeText">Rp 0</strong>
+        </div>
+        <button class="btn-primary" onclick="processCheckout()">Selesaikan & Lihat Struk</button>
+      </div>
+    </div>
+
+    <!-- MODAL STRUK / PRINT -->
+    <div id="receiptModal" class="modal-backdrop" onclick="if(event.target.id==='receiptModal') closeReceipt()">
+      <div class="modal-sheet" onclick="event.stopPropagation()">
+        <div class="modal-head no-print">
+          <h2>Struk Pembayaran</h2>
+          <button class="btn-outline" onclick="closeReceipt()">Tutup</button>
+        </div>
+        <div id="receiptPrintArea">
+          <div id="receiptContent"></div>
+        </div>
+        <button class="btn-primary no-print" onclick="printReceipt()">Cetak Struk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KONEKSI FIREBASE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVXUJJxozWiZmKklYPwszx_pBPpvG8b4M",
+      authDomain: "kasirmjd-b42fa.firebaseapp.com",
+      projectId: "kasirmjd-b42fa",
+      storageBucket: "kasirmjd-b42fa.firebasestorage.app",
+      messagingSenderId: "517248907090",
+      appId: "1:517248907090:web:13f86ff515745cac40ec8b",
+      measurementId: "G-7FNRB50TTK"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let unsubProducts = null;
+    let unsubHistory = null;
+    let unsubExpenses = null;
+
+    window.doLogin = async function() {
+      const email = document.getElementById("loginUser").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("btnLogin");
+      btn.textContent = "Memeriksa...";
+      btn.disabled = true;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        errEl.style.display = "none";
+        document.getElementById("loginPass").value = "";
+      } catch (e) {
+        errEl.textContent = "Email atau password salah.";
+        errEl.style.display = "block";
+      } finally {
+        btn.textContent = "Masuk";
+        btn.disabled = false;
+      }
+    };
+
+    window.doLogout = async function() {
+      if (!confirm("Keluar dari akun kasir?")) return;
+      if (window.stopScanner) window.stopScanner();
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        window.activeCashierEmail = user.email;
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("appWrapper").classList.remove("hidden");
+        document.getElementById("activeUserText").textContent = "Aktif: " + user.email;
+
+        unsubProducts = onSnapshot(collection(db, "products"), (snap) => {
+          window.products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (window.renderChips) window.renderChips();
+          if (window.renderProducts) window.renderProducts();
+          if (window.renderManageProducts) window.renderManageProducts();
+        });
+
+        unsubHistory = onSnapshot(collection(db, "history"), (snap) => {
+          window.salesHistory = snap.docs
+            .map(d => d.data())
+            .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+          if (window.renderHistory) window.renderHistory();
+        });
+
+        unsubExpenses = onSnapshot(collection(db, "expenses"), (snap) => {
+          window.expenses = snap.docs
+            .map(d => d.data())
+            .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+          if (window.renderExpenses) window.renderExpenses();
+          if (window.renderHistory) window.renderHistory();
+        });
+      } else {
+        window.activeCashierEmail = "";
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("appWrapper").classList.add("hidden");
+        if (unsubProducts) unsubProducts();
+        if (unsubHistory) unsubHistory();
+        if (unsubExpenses) unsubExpenses();
+      }
+    });
+
+    window.saveProductToCloud = async function(productObj) {
+      await setDoc(doc(db, "products", String(productObj.id)), productObj);
+    };
+
+    window.deleteProductFromCloud = async function(id) {
+      await deleteDoc(doc(db, "products", String(id)));
+    };
+
+    window.saveTransactionToCloud = async function(trxObj) {
+      await setDoc(doc(db, "history", String(trxObj.id)), trxObj);
+    };
+
+    window.deleteTransactionFromCloud = async function(id) {
+      await deleteDoc(doc(db, "history", String(id)));
+    };
+
+    window.saveExpenseToCloud = async function(exObj) {
+      await setDoc(doc(db, "expenses", String(exObj.id)), exObj);
+    };
+
+    window.deleteExpenseFromCloud = async function(id) {
+      await deleteDoc(doc(db, "expenses", String(id)));
+    };
+  </script>
+
+  <!-- LOGIKA APLIKASI KASIR -->
+  <script>
+    const STORE_NAME = "MANDIRI JAYA DIESEL";
+    const STORE_DESC = "Sparepart Pertanian, Mesin & Stok";
+
+    window.products = [];
+    window.salesHistory = [];
+    window.expenses = [];
+    window.activeCashierEmail = "";
+    let cart = [];
+    let editingTrxId = null;
+    let editingBuyerName = "";
+    let selectedCategory = "Semua";
+    let html5QrCode = null;
+    let scannerMode = "kasir";
+
+    const CATEGORIES = ["Semua", "Sparepart", "Mesin", "Oli & Cairan", "Alat"];
+
+    function formatRp(num) {
+      return "Rp " + Number(num || 0).toLocaleString("id-ID");
+    }
+
+    function showNotice(msg, isError = false) {
+      const el = document.getElementById("scanNotice");
+      el.style.display = "block";
+      el.style.background = isError ? "#ffebee" : "#e9f5ed";
+      el.style.color = isError ? "#c62828" : "#15522a";
+      el.textContent = msg;
+      setTimeout(() => { el.style.display = "none"; }, 2500);
+    }
+
+    function handleBarcodeEnter(e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const code = e.target.value.trim();
+        if (!code) return;
+        processScannedCode(code);
+        e.target.value = "";
+        renderProducts();
+      }
+    }
+
+    function processScannedCode(rawCode) {
+      const code = rawCode.trim().toLowerCase();
+      if (scannerMode === "stok") {
+        document.getElementById("pCode").value = rawCode.trim();
+        showNotice(`Kode barcode terisi: ${rawCode.trim()}`);
+        return;
+      }
+      const found = window.products.find(p => (p.code || "").trim().toLowerCase() === code);
+      if (found) {
+        addToCart(found.id);
+        showNotice(`+1 ${found.name} masuk keranjang!`);
+      } else {
+        showNotice(`Barang dengan kode "${rawCode}" tidak ditemukan.`, true);
+      }
+    }
+
+    function openScanner(mode) {
+      stopScanner();
+      scannerMode = mode;
+      const boxId = mode === "kasir" ? "scannerBox" : "scannerBoxStok";
+      const readerId = mode === "kasir" ? "reader" : "readerStok";
+      document.getElementById(boxId).classList.remove("hidden");
+
+      if (typeof Html5Qrcode === "undefined") {
+        showNotice("Gagal memuat fitur kamera. Pastikan terhubung internet.", true);
+        return;
+      }
+
+      html5QrCode = new Html5Qrcode(readerId);
+      const config = {
+        fps: 15,
+        qrbox: { width: 280, height: 140 },
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ],
+        videoConstraints: {
+          facingMode: { ideal: "environment" },
+          focusMode: { ideal: "continuous" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
+
+      html5QrCode.start(
+        { facingMode: "environment" },
+        config,
+        (decodedText) => {
+          processScannedCode(decodedText);
+          stopScanner();
+        },
+        () => {}
+      ).catch(() => {
+        showNotice("Kamera tidak bisa dibuka. Gunakan Link HTTPS / izinkan kamera.", true);
+      });
+    }
+
+    window.stopScanner = function() {
+      document.getElementById("scannerBox").classList.add("hidden");
+      document.getElementById("scannerBoxStok").classList.add("hidden");
+      if (html5QrCode) {
+        html5QrCode.stop().catch(() => {}).finally(() => { html5QrCode = null; });
+      }
+    };
+
+    function switchTab(tab) {
+      stopScanner();
+      ["kasir", "stok", "pengeluaran", "riwayat"].forEach(t => {
+        document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
+        document.getElementById("tab-" + t).classList.toggle("active", t === tab);
+      });
+      if (tab === "kasir") { renderChips(); renderProducts(); document.getElementById("searchInput").focus(); }
+      if (tab === "stok") renderManageProducts();
+      if (tab === "pengeluaran") renderExpenses();
+      if (tab === "riwayat") renderHistory();
+      updateCartBar();
+    }
+
+    window.renderChips = function() {
+      const el = document.getElementById("categoryChips");
+      el.innerHTML = CATEGORIES.map(cat => `
+        <button class="chip ${selectedCategory === cat ? "active" : ""}" onclick="selectCategory('${cat}')">${cat}</button>
+      `).join("");
+    };
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderChips();
+      renderProducts();
+    }
+
+    window.renderProducts = function() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+      const filtered = window.products.filter(p => {
+        const matchCat = selectedCategory === "Semua" || p.category === selectedCategory;
+        const matchText = !q || p.name.toLowerCase().includes(q) || (p.code || "").toLowerCase().includes(q);
+        return matchCat && matchText;
+      });
+
+      const list = document.getElementById("productList");
+      if (!filtered.length) {
+        list.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada barang. Tambah di tab Stok.</p></div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(p => {
+        const inCart = cart.find(c => String(c.id) === String(p.id));
+        const qtyInCart = inCart ? inCart.qty : 0;
+        const available = p.stock - qtyInCart;
+        return `
+          <div class="product-card">
+            <div>
+              <span class="badge">${p.category}</span>
+              <div class="p-name">${p.name}</div>
+              <div class="p-meta">Kode: ${p.code || "-"} • Stok: <span class="${available <= 3 ? "low-stock" : ""}">${available}</span></div>
+              <div class="p-price">${formatRp(p.price)}</div>
+            </div>
+            <button class="btn-add" ${available <= 0 ? "disabled" : ""} onclick="addToCart('${p.id}')">
+              ${available <= 0 ? "Habis" : "+ Tambah"}
+            </button>
+          </div>
+        `;
+      }).join("");
+    };
+
+    function addToCart(id) {
+      const prod = window.products.find(p => String(p.id) === String(id));
+      if (!prod) return;
+      const item = cart.find(c => String(c.id) === String(id));
+      const currentQty = item ? item.qty : 0;
+      if (currentQty + 1 > prod.stock) {
+        alert("Stok tidak mencukupi.");
+        return;
+      }
+      if (item) item.qty += 1;
+      else cart.push({ id: prod.id, name: prod.name, cost: prod.cost || 0, price: prod.price, qty: 1 });
+      updateCartBar();
+      renderProducts();
+    }
+
+    function changeCartQty(id, delta) {
+      const prod = window.products.find(p => String(p.id) === String(id));
+      const item = cart.find(c => String(c.id) === String(id));
+      if (!item) return;
+      const nextQty = item.qty + delta;
+      if (nextQty <= 0) {
+        cart = cart.filter(c => String(c.id) !== String(id));
+      } else if (prod && nextQty > prod.stock) {
+        alert("Melebihi stok tersedia.");
+        return;
+      } else {
+        item.qty = nextQty;
+      }
+      updateCartBar();
+      renderCartModal();
+      renderProducts();
+    }
+
+    function getCartTotal() {
+      return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    }
+
+    function updateCartBar() {
+      const count = cart.reduce((sum, item) => sum + item.qty, 0);
+      document.getElementById("cartCountText").textContent = `${count} item dipilih`;
+      document.getElementById("cartTotalText").textContent = formatRp(getCartTotal());
+    }
+
+    function toggleCheckoutModal(show) {
+      document.getElementById("checkoutModal").classList.toggle("open", show);
+      if (show) {
+        document.getElementById("buyerNameInput").value = editingBuyerName || "";
+        document.getElementById("payInput").value = "";
+        renderCartModal();
+        updateChange();
+      }
+    }
+
+    function openCheckout() {
+      if (!cart.length) {
+        alert("Keranjang masih kosong.");
+        return;
+      }
+      toggleCheckoutModal(true);
+    }
+
+    function closeCheckout(e) {
+      if (e.target.id === "checkoutModal") toggleCheckoutModal(false);
+    }
+
+    function renderCartModal() {
+      const total = getCartTotal();
+      document.getElementById("modalTotal").textContent = formatRp(total);
+      const container = document.getElementById("cartItemsContainer");
+      if (!cart.length) {
+        container.innerHTML = `<p style="color:var(--muted);">Keranjang kosong.</p>`;
+        return;
+      }
+      container.innerHTML = cart.map(item => `
+        <div class="product-card" style="margin-top:8px;">
+          <div>
+            <div class="p-name">${item.name}</div>
+            <div class="p-meta">${formatRp(item.price)} x ${item.qty} = <strong>${formatRp(item.price * item.qty)}</strong></div>
+          </div>
+          <div class="qty-controls">
+            <button onclick="changeCartQty('${item.id}', -1)">-</button>
+            <span>${item.qty}</span>
+            <button onclick="changeCartQty('${item.id}', 1)">+</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateChange() {
+      const total = getCartTotal();
+      const paid = Number(document.getElementById("payInput").value || 0);
+      const diff = paid - total;
+      document.getElementById("changeText").textContent = diff >= 0 ? formatRp(diff) : "Kurang " + formatRp(Math.abs(diff));
+    }
+
+    async function processCheckout() {
+      if (!cart.length) return;
+      const total = getCartTotal();
+      const paid = Number(document.getElementById("payInput").value || 0);
+      const buyer = document.getElementById("buyerNameInput").value.trim() || "Umum";
+      if (paid < total) {
+        alert("Uang diterima masih kurang dari total tagihan.");
+        return;
+      }
+
+      for (const item of cart) {
+        const prod = window.products.find(p => String(p.id) === String(item.id));
+        if (prod) {
+          const updated = { ...prod, stock: Math.max(0, prod.stock - item.qty) };
+          await window.saveProductToCloud(updated);
+        }
+      }
+
+      const profit = cart.reduce((sum, i) => sum + ((i.price - (i.cost || 0)) * i.qty), 0);
+      const trx = {
+        id: editingTrxId ? Number(editingTrxId) : Date.now(),
+        time: new Date().toLocaleString("id-ID"),
+        cashier: window.activeCashierEmail || "Kasir",
+        buyer,
+        items: cart.map(i => ({ ...i })),
+        total,
+        profit,
+        paid,
+        change: paid - total,
+        note: editingTrxId ? "Hasil Tukar Barang" : ""
+      };
+
+      await window.saveTransactionToCloud(trx);
+      cart = [];
+      editingTrxId = null;
+      editingBuyerName = "";
+      document.getElementById("editTrxBanner").classList.add("hidden");
+      toggleCheckoutModal(false);
+      updateCartBar();
+      showReceipt(trx);
+    }
+
+    // ======= TUKAR / GANTI BARANG =======
+    async function exchangeTransaction(id) {
+      const trx = window.salesHistory.find(h => String(h.id) === String(id));
+      if (!trx) return;
+      if (!confirm("Tukar / ganti barang di transaksi #" + String(trx.id).slice(-6) + "?\nStok barang lama akan dikembalikan dan masuk ke keranjang agar bisa diubah.")) return;
+
+      for (const item of (trx.items || [])) {
+        const prod = window.products.find(p => String(p.id) === String(item.id));
+        if (prod) {
+          const restored = { ...prod, stock: prod.stock + item.qty };
+          await window.saveProductToCloud(restored);
+        }
+      }
+
+      cart = (trx.items || []).map(i => ({ ...i }));
+      editingTrxId = trx.id;
+      editingBuyerName = trx.buyer || "";
+
+      await window.deleteTransactionFromCloud(trx.id);
+
+      document.getElementById("editTrxText").textContent = "Mode Tukar Barang (#" + String(trx.id).slice(-6) + ")";
+      document.getElementById("editTrxBanner").classList.remove("hidden");
+      switchTab("kasir");
+      toggleCheckoutModal(true);
+    }
+
+    async function cancelEditTrx() {
+      if (!confirm("Batalkan mode tukar barang?")) return;
+      cart = [];
+      editingTrxId = null;
+      editingBuyerName = "";
+      document.getElementById("editTrxBanner").classList.add("hidden");
+      updateCartBar();
+      renderProducts();
+    }
+
+    function showReceipt(trx) {
+      const itemsHtml = (trx.items || []).map(i => `
+        <div style="margin-bottom:4px;">
+          <div>${i.name}</div>
+          <div class="receipt-row">
+            <span>${i.qty} x ${formatRp(i.price)}</span>
+            <span>${formatRp(i.qty * i.price)}</span>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("receiptContent").innerHTML = `
+        <div class="receipt-center">
+          <strong>${STORE_NAME}</strong><br/>
+          <span>${STORE_DESC}</span>
+        </div>
+        <div class="receipt-line"></div>
+        <div>Waktu   : ${trx.time}</div>
+        <div>Kasir   : ${trx.cashier || "Kasir"}</div>
+        <div>Pembeli : ${trx.buyer || "Umum"}</div>
+        <div>No.     : #${String(trx.id).slice(-6)}</div>
+        ${trx.note ? `<div>Ket.    : ${trx.note}</div>` : ""}
+        <div class="receipt-line"></div>
+        ${itemsHtml}
+        <div class="receipt-line"></div>
+        <div class="receipt-row"><strong>TOTAL</strong><strong>${formatRp(trx.total)}</strong></div>
+        <div class="receipt-row"><span>BAYAR</span><span>${formatRp(trx.paid)}</span></div>
+        <div class="receipt-row"><span>KEMBALI</span><span>${formatRp(trx.change)}</span></div>
+        <div class="receipt-line"></div>
+        <div class="receipt-center">Terima kasih sudah berbelanja!</div>
+      `;
+      document.getElementById("receiptModal").classList.add("open");
+    }
+
+    function reprintReceipt(id) {
+      const trx = window.salesHistory.find(h => String(h.id) === String(id));
+      if (trx) showReceipt(trx);
+    }
+
+    function closeReceipt() {
+      document.getElementById("receiptModal").classList.remove("open");
+    }
+
+    function printReceipt() {
+      window.print();
+    }
+
+    // ======= STOK =======
+    async function saveProduct() {
+      const name = document.getElementById("pName").value.trim();
+      const code = document.getElementById("pCode").value.trim();
+      const category = document.getElementById("pCategory").value;
+      const cost = Number(document.getElementById("pCost").value) || 0;
+      const price = Number(document.getElementById("pPrice").value);
+      const stock = Number(document.getElementById("pStock").value);
+      const editId = document.getElementById("editId").value;
+
+      if (!name || price <= 0 || isNaN(stock) || stock < 0) {
+        alert("Lengkapi nama, harga jual, dan stok dengan benar.");
+        return;
+      }
+
+      const productObj = {
+        id: editId ? editId : String(Date.now()),
+        name, code, category, cost, price, stock
+      };
+
+      await window.saveProductToCloud(productObj);
+      resetProductForm();
+    }
+
+    function editProduct(id) {
+      const p = window.products.find(item => String(item.id) === String(id));
+      if (!p) return;
+      document.getElementById("editId").value = p.id;
+      document.getElementById("pName").value = p.name;
+      document.getElementById("pCode").value = p.code || "";
+      document.getElementById("pCategory").value = p.category;
+      document.getElementById("pCost").value = p.cost || 0;
+      document.getElementById("pPrice").value = p.price;
+      document.getElementById("pStock").value = p.stock;
+      document.getElementById("formTitle").textContent = "Edit Barang";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm("Hapus barang ini dari daftar?")) return;
+      await window.deleteProductFromCloud(id);
+      cart = cart.filter(c => String(c.id) !== String(id));
+      updateCartBar();
+    }
+
+    function resetProductForm() {
+      document.getElementById("editId").value = "";
+      document.getElementById("pName").value = "";
+      document.getElementById("pCode").value = "";
+      document.getElementById("pCategory").value = "Sparepart";
+      document.getElementById("pCost").value = "";
+      document.getElementById("pPrice").value = "";
+      document.getElementById("pStock").value = "";
+      document.getElementById("formTitle").textContent = "Tambah Barang / Sparepart";
+    }
+
+    window.renderManageProducts = function() {
+      const el = document.getElementById("manageProductList");
+      if (!window.products.length) {
+        el.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada barang.</p></div>`;
+        return;
+      }
+      el.innerHTML = window.products.map(p => `
+        <div class="product-card">
+          <div>
+            <span class="badge">${p.category}</span>
+            <div class="p-name">${p.name}</div>
+            <div class="p-meta">Kode: ${p.code || "-"} • Stok: ${p.stock}</div>
+            <div class="p-price">Jual: ${formatRp(p.price)}</div>
+            <div class="p-meta">Modal: ${formatRp(p.cost || 0)} • Untung/pcs: <strong>${formatRp(p.price - (p.cost || 0))}</strong></div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-outline" onclick="editProduct('${p.id}')">Edit</button>
+            <button class="btn-danger" onclick="deleteProduct('${p.id}')">Hapus</button>
+          </div>
+        </div>
+      `).join("");
+    };
+
+    // ======= PENGELUARAN =======
+    async function saveExpense() {
+      const note = document.getElementById("exNote").value.trim();
+      const amount = Number(document.getElementById("exAmount").value);
+      if (!note || amount <= 0) {
+        alert("Lengkapi keterangan dan nominal pengeluaran.");
+        return;
+      }
+      const exObj = {
+        id: Date.now(),
+        time: new Date().toLocaleString("id-ID"),
+        cashier: window.activeCashierEmail || "Kasir",
+        note,
+        amount
+      };
+      await window.saveExpenseToCloud(exObj);
+      document.getElementById("exNote").value = "";
+      document.getElementById("exAmount").value = "";
+    }
+
+    async function deleteExpense(id) {
+      if (!confirm("Hapus catatan pengeluaran ini?")) return;
+      await window.deleteExpenseFromCloud(id);
+    }
+
+    window.renderExpenses = function() {
+      const list = window.expenses || [];
+      const total = list.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      document.getElementById("totalExpenseOnly").textContent = formatRp(total);
+
+      const el = document.getElementById("expenseList");
+      if (!list.length) {
+        el.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada pengeluaran.</p></div>`;
+        return;
+      }
+      el.innerHTML = list.map(ex => `
+        <div class="product-card">
+          <div>
+            <div class="p-name">${ex.note}</div>
+            <div class="p-meta">${ex.time} • ${ex.cashier || "Kasir"}</div>
+            <div class="p-price" style="color:var(--danger);">- ${formatRp(ex.amount)}</div>
+          </div>
+          <button class="btn-danger" onclick="deleteExpense('${ex.id}')">Hapus</button>
+        </div>
+      `).join("");
+    };
+
+    // ======= RIWAYAT & CSV =======
+    window.renderHistory = function() {
+      const list = window.salesHistory || [];
+      const exList = window.expenses || [];
+      const totalAmount = list.reduce((sum, h) => sum + Number(h.total || 0), 0);
+      const totalProfit = list.reduce((sum, h) => sum + Number(h.profit || 0), 0);
+      const totalExpense = exList.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const netProfit = totalProfit - totalExpense;
+
+      document.getElementById("totalSalesAmount").textContent = formatRp(totalAmount);
+      document.getElementById("totalProfitAmount").textContent = formatRp(totalProfit);
+      document.getElementById("totalExpenseInHistory").textContent = "- " + formatRp(totalExpense);
+      document.getElementById("netProfitAmount").textContent = formatRp(netProfit);
+      document.getElementById("totalSalesCount").textContent = list.length + " trx";
+
+      const el = document.getElementById("historyList");
+      if (!list.length) {
+        el.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada transaksi.</p></div>`;
+        return;
+      }
+
+      el.innerHTML = list.map(trx => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-size:12px;color:var(--muted);">${trx.time} • ${trx.cashier || "Kasir"} • <strong>${trx.buyer || "Umum"}</strong></div>
+              <div style="font-weight:800;font-size:15px;margin-top:2px;">${formatRp(trx.total)}</div>
+              <div style="font-size:12px;color:var(--primary);font-weight:600;">Untung: ${formatRp(trx.profit || 0)} ${trx.note ? "• " + trx.note : ""}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <button class="btn-warning" onclick="exchangeTransaction('${trx.id}')">Tukar / Edit</button>
+              <button class="btn-outline" onclick="reprintReceipt('${trx.id}')">Struk</button>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+            ${(trx.items || []).map(i => `${i.name} (${i.qty})`).join(", ")}
+          </div>
+        </div>
+      `).join("");
+    };
+
+    function exportCSV() {
+      const list = window.salesHistory || [];
+      if (!list.length && !(window.expenses || []).length) {
+        alert("Belum ada data untuk di-export.");
+        return;
+      }
+      let csv = "Jenis,No,Waktu,Kasir,Pembeli,Keterangan/Barang,Total,Untung,Bayar,Kembalian\n";
+      list.forEach(trx => {
+        const itemsText = (trx.items || []).map(i => `${i.name} x${i.qty}`).join(" | ");
+        csv += `"Penjualan","#${String(trx.id).slice(-6)}","${trx.time}","${trx.cashier}","${trx.buyer || "Umum"}","${itemsText}",${trx.total},${trx.profit || 0},${trx.paid},${trx.change}\n`;
+      });
+      (window.expenses || []).forEach(ex => {
+        csv += `"Pengeluaran","-","${ex.time}","${ex.cashier}","-","${ex.note}",-${ex.amount},0,0,0\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "laporan-kasir-mjd.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
