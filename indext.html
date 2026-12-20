@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kasir Toko Pertanian & Mesin</title>
+  <title>KASIR MANDIRI JAYA DIESEL</title>
   <!-- Library Scan Barcode Kamera -->
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
@@ -92,13 +92,14 @@
     }
     .tabs button {
       flex: 1;
-      padding: 12px 8px;
+      padding: 12px 4px;
       border: 0;
       background: none;
       font-weight: 600;
       font-size: 13px;
       color: var(--muted);
       border-bottom: 3px solid transparent;
+      cursor: pointer;
     }
     .tabs button.active {
       color: var(--primary);
@@ -145,6 +146,7 @@
       font-weight: 600;
       white-space: nowrap;
       color: var(--text);
+      cursor: pointer;
     }
     .chip.active {
       background: var(--primary);
@@ -187,8 +189,9 @@
       font-weight: 700;
       font-size: 13px;
       min-width: 82px;
+      cursor: pointer;
     }
-    .btn-add:disabled { background: #b8c2bb; }
+    .btn-add:disabled { background: #b8c2bb; cursor: not-allowed; }
 
     .cart-bar {
       position: fixed;
@@ -211,6 +214,7 @@
       padding: 10px 16px;
       font-weight: 800;
       font-size: 14px;
+      cursor: pointer;
     }
 
     .card {
@@ -275,6 +279,7 @@
       background: var(--bg);
       font-weight: 800;
       font-size: 16px;
+      cursor: pointer;
     }
 
     .summary-row {
@@ -382,20 +387,17 @@
   <div id="loginScreen">
     <div class="login-card">
       <h2>Login Kasir MJD</h2>
-      <p>Masuk untuk mengakses kasir & stok toko</p>
+      <p>Masuk dengan akun Firebase Anda</p>
       <div class="form-group">
-        <label>Username</label>
-        <input id="loginUser" type="text" placeholder="Masukkan username" autocomplete="username" />
+        <label>Email</label>
+        <input id="loginUser" type="email" placeholder="Contoh: owner@mjd.com" autocomplete="email" />
       </div>
       <div class="form-group">
         <label>Password</label>
         <input id="loginPass" type="password" placeholder="Masukkan password" onkeypress="if(event.key==='Enter') doLogin()" />
       </div>
-      <div id="loginError" style="color:var(--danger);font-size:12px;margin-bottom:10px;display:none;">Username atau password salah.</div>
-      <button class="btn-primary" onclick="doLogin()">Masuk</button>
-      <div style="margin-top:12px;font-size:11px;color:var(--muted);text-align:center;">
-        Default: <strong>admin</strong> / <strong>1234</strong>
-      </div>
+      <div id="loginError" style="color:var(--danger);font-size:12px;margin-bottom:10px;display:none;">Email atau password salah.</div>
+      <button class="btn-primary" id="btnLogin" onclick="doLogin()">Masuk</button>
     </div>
   </div>
 
@@ -403,8 +405,8 @@
   <div id="appWrapper" class="hidden">
     <header>
       <div>
-        <h1>Kasir Tani & Mesin</h1>
-        <p id="activeUserText">Sparepart pertanian, mesin, dan stok harian</p>
+        <h1>Kasir Mandiri Jaya Diesel</h1>
+        <p id="activeUserText">Memuat akun...</p>
       </div>
       <button class="btn-logout" onclick="doLogout()">Keluar</button>
     </header>
@@ -476,6 +478,10 @@
           </select>
         </div>
         <div class="form-group">
+          <label>Harga Modal / Beli (Rp)</label>
+          <input id="pCost" type="number" inputmode="numeric" placeholder="Contoh: 35000" />
+        </div>
+        <div class="form-group">
           <label>Harga Jual (Rp)</label>
           <input id="pPrice" type="number" inputmode="numeric" placeholder="Contoh: 45000" />
         </div>
@@ -495,6 +501,10 @@
         <div class="summary-row">
           <span>Total Penjualan Tercatat</span>
           <strong id="totalSalesAmount">Rp 0</strong>
+        </div>
+        <div class="summary-row">
+          <span>Total Untung (Laba)</span>
+          <strong id="totalProfitAmount" style="color:var(--primary);">Rp 0</strong>
         </div>
         <div class="summary-row">
           <span>Jumlah Transaksi</span>
@@ -553,28 +563,104 @@
     </div>
   </div>
 
-  <script>
-    // ======= PENGATURAN AKUN LOGIN =======
-    // Kamu bisa tambah atau ubah akun di sini
-    const USERS = [
-      { username: "ayah", password: "9999", role: "Owner" },
-      { username: "kasir", password: "1111", role: "Kasir" }
-    ];
+  <!-- KONEKSI FIREBASE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // ======= PENGATURAN TOKO DI STRUK =======
-    const STORE_NAME = "KASIR TANI & MESIN";
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVXUJJxozWiZmKklYPwszx_pBPpvG8b4M",
+      authDomain: "kasirmjd-b42fa.firebaseapp.com",
+      projectId: "kasirmjd-b42fa",
+      storageBucket: "kasirmjd-b42fa.firebasestorage.app",
+      messagingSenderId: "517248907090",
+      appId: "1:517248907090:web:13f86ff515745cac40ec8b",
+      measurementId: "G-7FNRB50TTK"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let unsubProducts = null;
+    let unsubHistory = null;
+
+    window.doLogin = async function() {
+      const email = document.getElementById("loginUser").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("btnLogin");
+      btn.textContent = "Memeriksa...";
+      btn.disabled = true;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        errEl.style.display = "none";
+        document.getElementById("loginPass").value = "";
+      } catch (e) {
+        errEl.textContent = "Email atau password salah.";
+        errEl.style.display = "block";
+      } finally {
+        btn.textContent = "Masuk";
+        btn.disabled = false;
+      }
+    };
+
+    window.doLogout = async function() {
+      if (!confirm("Keluar dari akun kasir?")) return;
+      if (window.stopScanner) window.stopScanner();
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        window.activeCashierEmail = user.email;
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("appWrapper").classList.remove("hidden");
+        document.getElementById("activeUserText").textContent = "Aktif: " + user.email;
+
+        unsubProducts = onSnapshot(collection(db, "products"), (snap) => {
+          window.products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (window.renderChips) window.renderChips();
+          if (window.renderProducts) window.renderProducts();
+          if (window.renderManageProducts) window.renderManageProducts();
+        });
+
+        const qHist = query(collection(db, "history"), orderBy("id", "desc"));
+        unsubHistory = onSnapshot(qHist, (snap) => {
+          window.history = snap.docs.map(d => d.data());
+          if (window.renderHistory) window.renderHistory();
+        });
+      } else {
+        window.activeCashierEmail = "";
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("appWrapper").classList.add("hidden");
+        if (unsubProducts) unsubProducts();
+        if (unsubHistory) unsubHistory();
+      }
+    });
+
+    window.saveProductToCloud = async function(productObj) {
+      await setDoc(doc(db, "products", String(productObj.id)), productObj);
+    };
+
+    window.deleteProductFromCloud = async function(id) {
+      await deleteDoc(doc(db, "products", String(id)));
+    };
+
+    window.saveTransactionToCloud = async function(trxObj) {
+      await setDoc(doc(db, "history", String(trxObj.id)), trxObj);
+    };
+  </script>
+
+  <!-- LOGIKA APLIKASI KASIR -->
+  <script>
+    const STORE_NAME = "MANDIRI JAYA DIESEL";
     const STORE_DESC = "Sparepart Pertanian, Mesin & Stok";
 
-    const DEFAULT_PRODUCTS = [
-      { id: 1, name: "V-Belt B-52", code: "VB-52", category: "Sparepart", price: 38000, stock: 15 },
-      { id: 2, name: "Busi Mesin Bensin", code: "NGK-STD", category: "Sparepart", price: 25000, stock: 24 },
-      { id: 3, name: "Pompa Air Irigasi 2 Inch", code: "WP-20", category: "Mesin", price: 1150000, stock: 4 },
-      { id: 4, name: "Sprayer Elektrik 16L", code: "SPR-16E", category: "Mesin", price: 485000, stock: 6 },
-      { id: 5, name: "Oli Mesin 4T 0.8L", code: "OLI-4T", category: "Oli & Cairan", price: 42000, stock: 18 }
-    ];
-
-    let products = JSON.parse(localStorage.getItem("tani_products")) || DEFAULT_PRODUCTS;
-    let history = JSON.parse(localStorage.getItem("tani_history")) || [];
+    window.products = [];
+    window.history = [];
+    window.activeCashierEmail = "";
     let cart = [];
     let selectedCategory = "Semua";
     let html5QrCode = null;
@@ -582,51 +668,8 @@
 
     const CATEGORIES = ["Semua", "Sparepart", "Mesin", "Oli & Cairan", "Alat"];
 
-    // ======= FUNGSI LOGIN / LOGOUT =======
-    function checkSession() {
-      const savedUser = sessionStorage.getItem("kasir_user");
-      if (savedUser) {
-        document.getElementById("loginScreen").classList.add("hidden");
-        document.getElementById("appWrapper").classList.remove("hidden");
-        document.getElementById("activeUserText").textContent = "Kasir aktif: " + savedUser;
-        renderChips();
-        renderProducts();
-        updateCartBar();
-      } else {
-        document.getElementById("loginScreen").classList.remove("hidden");
-        document.getElementById("appWrapper").classList.add("hidden");
-      }
-    }
-
-    function doLogin() {
-      const u = document.getElementById("loginUser").value.trim();
-      const p = document.getElementById("loginPass").value;
-      const match = USERS.find(acc => acc.username === u && acc.password === p);
-      if (match) {
-        sessionStorage.setItem("kasir_user", `${match.username} (${match.role})`);
-        document.getElementById("loginError").style.display = "none";
-        document.getElementById("loginPass").value = "";
-        checkSession();
-      } else {
-        document.getElementById("loginError").style.display = "block";
-      }
-    }
-
-    function doLogout() {
-      if (!confirm("Keluar dari akun kasir?")) return;
-      stopScanner();
-      sessionStorage.removeItem("kasir_user");
-      checkSession();
-    }
-
-    // ======= UTILITAS =======
     function formatRp(num) {
       return "Rp " + Number(num || 0).toLocaleString("id-ID");
-    }
-
-    function saveData() {
-      localStorage.setItem("tani_products", JSON.stringify(products));
-      localStorage.setItem("tani_history", JSON.stringify(history));
     }
 
     function showNotice(msg, isError = false) {
@@ -638,7 +681,7 @@
       setTimeout(() => { el.style.display = "none"; }, 2500);
     }
 
-    // ======= BARCODE SCANNER =======
+    // ======= BARCODE SCANNER (AUTO-FOCUS HP) =======
     function handleBarcodeEnter(e) {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -657,8 +700,7 @@
         showNotice(`Kode barcode terisi: ${rawCode.trim()}`);
         return;
       }
-
-      const found = products.find(p => (p.code || "").trim().toLowerCase() === code);
+      const found = window.products.find(p => (p.code || "").trim().toLowerCase() === code);
       if (found) {
         addToCart(found.id);
         showNotice(`+1 ${found.name} masuk keranjang!`);
@@ -670,7 +712,6 @@
     function openScanner(mode) {
       stopScanner();
       scannerMode = mode;
-
       const boxId = mode === "kasir" ? "scannerBox" : "scannerBoxStok";
       const readerId = mode === "kasir" ? "reader" : "readerStok";
       document.getElementById(boxId).classList.remove("hidden");
@@ -682,20 +723,6 @@
 
       html5QrCode = new Html5Qrcode(readerId);
       const config = {
-        fps: 15,
-        qrbox: { width: 280, height: 140 },
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.QR_CODE
-        ]
-      };
-
-     const config = {
         fps: 15,
         qrbox: { width: 280, height: 140 },
         formatsToSupport: [
@@ -725,25 +752,16 @@
         () => {}
       ).catch(() => {
         showNotice("Kamera tidak bisa dibuka. Gunakan Link HTTPS / izinkan kamera.", true);
-      });            () => {}
-          );
-        } else {
-          showNotice("Tidak ada kamera terdeteksi.", true);
-        }
-      }).catch(() => {
-        showNotice("Kamera tidak bisa dibuka. Gunakan Link HTTPS / izinkan kamera.", true);
       });
     }
 
-    function stopScanner() {
+    window.stopScanner = function() {
       document.getElementById("scannerBox").classList.add("hidden");
       document.getElementById("scannerBoxStok").classList.add("hidden");
       if (html5QrCode) {
-        html5QrCode.stop().catch(() => {}).finally(() => {
-          html5QrCode = null;
-        });
+        html5QrCode.stop().catch(() => {}).finally(() => { html5QrCode = null; });
       }
-    }
+    };
 
     // ======= NAVIGASI TAB =======
     function switchTab(tab) {
@@ -758,12 +776,12 @@
       updateCartBar();
     }
 
-    function renderChips() {
+    window.renderChips = function() {
       const el = document.getElementById("categoryChips");
       el.innerHTML = CATEGORIES.map(cat => `
         <button class="chip ${selectedCategory === cat ? "active" : ""}" onclick="selectCategory('${cat}')">${cat}</button>
       `).join("");
-    }
+    };
 
     function selectCategory(cat) {
       selectedCategory = cat;
@@ -771,9 +789,9 @@
       renderProducts();
     }
 
-    function renderProducts() {
+    window.renderProducts = function() {
       const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
-      const filtered = products.filter(p => {
+      const filtered = window.products.filter(p => {
         const matchCat = selectedCategory === "Semua" || p.category === selectedCategory;
         const matchText = !q || p.name.toLowerCase().includes(q) || (p.code || "").toLowerCase().includes(q);
         return matchCat && matchText;
@@ -781,12 +799,12 @@
 
       const list = document.getElementById("productList");
       if (!filtered.length) {
-        list.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Barang tidak ditemukan.</p></div>`;
+        list.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada barang. Tambah di tab Stok & Barang.</p></div>`;
         return;
       }
 
       list.innerHTML = filtered.map(p => {
-        const inCart = cart.find(c => c.id === p.id);
+        const inCart = cart.find(c => String(c.id) === String(p.id));
         const qtyInCart = inCart ? inCart.qty : 0;
         const available = p.stock - qtyInCart;
         return `
@@ -797,36 +815,36 @@
               <div class="p-meta">Kode: ${p.code || "-"} • Stok: <span class="${available <= 3 ? "low-stock" : ""}">${available}</span></div>
               <div class="p-price">${formatRp(p.price)}</div>
             </div>
-            <button class="btn-add" ${available <= 0 ? "disabled" : ""} onclick="addToCart(${p.id})">
+            <button class="btn-add" ${available <= 0 ? "disabled" : ""} onclick="addToCart('${p.id}')">
               ${available <= 0 ? "Habis" : "+ Tambah"}
             </button>
           </div>
         `;
       }).join("");
-    }
+    };
 
     function addToCart(id) {
-      const prod = products.find(p => p.id === id);
+      const prod = window.products.find(p => String(p.id) === String(id));
       if (!prod) return;
-      const item = cart.find(c => c.id === id);
+      const item = cart.find(c => String(c.id) === String(id));
       const currentQty = item ? item.qty : 0;
       if (currentQty + 1 > prod.stock) {
         alert("Stok tidak mencukupi.");
         return;
       }
       if (item) item.qty += 1;
-      else cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+      else cart.push({ id: prod.id, name: prod.name, cost: prod.cost || 0, price: prod.price, qty: 1 });
       updateCartBar();
       renderProducts();
     }
 
     function changeCartQty(id, delta) {
-      const prod = products.find(p => p.id === id);
-      const item = cart.find(c => c.id === id);
+      const prod = window.products.find(p => String(p.id) === String(id));
+      const item = cart.find(c => String(c.id) === String(id));
       if (!item) return;
       const nextQty = item.qty + delta;
       if (nextQty <= 0) {
-        cart = cart.filter(c => c.id !== id);
+        cart = cart.filter(c => String(c.id) !== String(id));
       } else if (prod && nextQty > prod.stock) {
         alert("Melebihi stok tersedia.");
         return;
@@ -884,9 +902,9 @@
             <div class="p-meta">${formatRp(item.price)} x ${item.qty} = <strong>${formatRp(item.price * item.qty)}</strong></div>
           </div>
           <div class="qty-controls">
-            <button onclick="changeCartQty(${item.id}, -1)">-</button>
+            <button onclick="changeCartQty('${item.id}', -1)">-</button>
             <span>${item.qty}</span>
-            <button onclick="changeCartQty(${item.id}, 1)">+</button>
+            <button onclick="changeCartQty('${item.id}', 1)">+</button>
           </div>
         </div>
       `).join("");
@@ -899,7 +917,7 @@
       document.getElementById("changeText").textContent = diff >= 0 ? formatRp(diff) : "Kurang " + formatRp(Math.abs(diff));
     }
 
-    function processCheckout() {
+    async function processCheckout() {
       if (!cart.length) return;
       const total = getCartTotal();
       const paid = Number(document.getElementById("payInput").value || 0);
@@ -908,31 +926,34 @@
         return;
       }
 
-      cart.forEach(item => {
-        const prod = products.find(p => p.id === item.id);
-        if (prod) prod.stock = Math.max(0, prod.stock - item.qty);
-      });
+      for (const item of cart) {
+        const prod = window.products.find(p => String(p.id) === String(item.id));
+        if (prod) {
+          const updated = { ...prod, stock: Math.max(0, prod.stock - item.qty) };
+          await window.saveProductToCloud(updated);
+        }
+      }
 
+      const profit = cart.reduce((sum, i) => sum + ((i.price - (i.cost || 0)) * i.qty), 0);
       const trx = {
         id: Date.now(),
         time: new Date().toLocaleString("id-ID"),
-        cashier: sessionStorage.getItem("kasir_user") || "Kasir",
+        cashier: window.activeCashierEmail || "Kasir",
         items: cart.map(i => ({ ...i })),
         total,
+        profit,
         paid,
         change: paid - total
       };
 
-      history.unshift(trx);
+      await window.saveTransactionToCloud(trx);
       cart = [];
-      saveData();
       toggleCheckoutModal(false);
       updateCartBar();
-      renderProducts();
       showReceipt(trx);
     }
 
-    // ======= FUNGSI STRUK & PRINT =======
+    // ======= STRUK & PRINT =======
     function showReceipt(trx) {
       const itemsHtml = trx.items.map(i => `
         <div style="margin-bottom:4px;">
@@ -960,15 +981,13 @@
         <div class="receipt-row"><span>BAYAR</span><span>${formatRp(trx.paid)}</span></div>
         <div class="receipt-row"><span>KEMBALI</span><span>${formatRp(trx.change)}</span></div>
         <div class="receipt-line"></div>
-        <div class="receipt-center">
-          Terima kasih sudah berbelanja!
-        </div>
+        <div class="receipt-center">Terima kasih sudah berbelanja!</div>
       `;
       document.getElementById("receiptModal").classList.add("open");
     }
 
     function reprintReceipt(id) {
-      const trx = history.find(h => h.id === id);
+      const trx = window.history.find(h => String(h.id) === String(id));
       if (trx) showReceipt(trx);
     }
 
@@ -980,11 +999,12 @@
       window.print();
     }
 
-    // ======= KELOLA STOK =======
-    function saveProduct() {
+    // ======= KELOLA STOK (CLOUD FIRESTORE) =======
+    async function saveProduct() {
       const name = document.getElementById("pName").value.trim();
       const code = document.getElementById("pCode").value.trim();
       const category = document.getElementById("pCategory").value;
+      const cost = Number(document.getElementById("pCost").value) || 0;
       const price = Number(document.getElementById("pPrice").value);
       const stock = Number(document.getElementById("pStock").value);
       const editId = document.getElementById("editId").value;
@@ -994,114 +1014,124 @@
         return;
       }
 
-      if (editId) {
-        const idx = products.findIndex(p => String(p.id) === String(editId));
-        if (idx > -1) {
-          products[idx] = { ...products[idx], name, code, category, price, stock };
-        }
-      } else {
-        products.unshift({ id: Date.now(), name, code, category, price, stock });
-      }
+      const productObj = {
+        id: editId ? editId : String(Date.now()),
+        name,
+        code,
+        category,
+        cost,
+        price,
+        stock
+      };
 
-      saveData();
+      await window.saveProductToCloud(productObj);
       resetProductForm();
-      renderManageProducts();
     }
 
     function editProduct(id) {
-      const p = products.find(item => item.id === id);
+      const p = window.products.find(item => String(item.id) === String(id));
       if (!p) return;
       document.getElementById("editId").value = p.id;
       document.getElementById("pName").value = p.name;
       document.getElementById("pCode").value = p.code || "";
       document.getElementById("pCategory").value = p.category;
+      document.getElementById("pCost").value = p.cost || 0;
       document.getElementById("pPrice").value = p.price;
       document.getElementById("pStock").value = p.stock;
       document.getElementById("formTitle").textContent = "Edit Barang";
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function deleteProduct(id) {
+    async function deleteProduct(id) {
       if (!confirm("Hapus barang ini dari daftar?")) return;
-      products = products.filter(p => p.id !== id);
-      saveData();
-      renderManageProducts();
+      await window.deleteProductFromCloud(id);
+      cart = cart.filter(c => String(c.id) !== String(id));
+      updateCartBar();
     }
 
     function resetProductForm() {
       document.getElementById("editId").value = "";
       document.getElementById("pName").value = "";
       document.getElementById("pCode").value = "";
+      document.getElementById("pCategory").value = "Sparepart";
+      document.getElementById("pCost").value = "";
       document.getElementById("pPrice").value = "";
       document.getElementById("pStock").value = "";
       document.getElementById("formTitle").textContent = "Tambah Barang / Sparepart";
     }
 
-    function renderManageProducts() {
+    window.renderManageProducts = function() {
       const el = document.getElementById("manageProductList");
-      el.innerHTML = products.map(p => `
+      if (!window.products.length) {
+        el.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada barang.</p></div>`;
+        return;
+      }
+      el.innerHTML = window.products.map(p => `
         <div class="product-card">
           <div>
             <span class="badge">${p.category}</span>
             <div class="p-name">${p.name}</div>
             <div class="p-meta">Kode: ${p.code || "-"} • Stok: ${p.stock}</div>
-            <div class="p-price">${formatRp(p.price)}</div>
+            <div class="p-price">Jual: ${formatRp(p.price)}</div>
+            <div class="p-meta">Modal: ${formatRp(p.cost || 0)} • Untung/pcs: <strong>${formatRp(p.price - (p.cost || 0))}</strong></div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <button class="btn-outline" onclick="editProduct(${p.id})">Edit</button>
-            <button class="btn-danger" onclick="deleteProduct(${p.id})">Hapus</button>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-outline" onclick="editProduct('${p.id}')">Edit</button>
+            <button class="btn-danger" onclick="deleteProduct('${p.id}')">Hapus</button>
           </div>
         </div>
       `).join("");
-    }
+    };
 
-    // ======= RIWAYAT & CSV =======
-    function renderHistory() {
-      const totalAmount = history.reduce((s, h) => s + h.total, 0);
+    // ======= RIWAYAT & EXPORT CSV =======
+    window.renderHistory = function() {
+      const totalAmount = window.history.reduce((sum, h) => sum + h.total, 0);
+      const totalProfit = window.history.reduce((sum, h) => sum + (h.profit || 0), 0);
       document.getElementById("totalSalesAmount").textContent = formatRp(totalAmount);
-      document.getElementById("totalSalesCount").textContent = `${history.length} trx`;
+      document.getElementById("totalProfitAmount").textContent = formatRp(totalProfit);
+      document.getElementById("totalSalesCount").textContent = window.history.length + " trx";
 
       const el = document.getElementById("historyList");
-      if (!history.length) {
-        el.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada transaksi tercatat.</p></div>`;
+      if (!window.history.length) {
+        el.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Belum ada transaksi.</p></div>`;
         return;
       }
 
-      el.innerHTML = history.map(h => `
+      el.innerHTML = window.history.map(trx => `
         <div class="card">
-          <div class="summary-row" style="margin-top:0;">
-            <strong>${formatRp(h.total)}</strong>
-            <span style="font-size:12px;color:var(--muted);">${h.time}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:12px;color:var(--muted);">${trx.time} • ${trx.cashier || "Kasir"}</div>
+              <div style="font-weight:800;font-size:15px;margin-top:2px;">${formatRp(trx.total)}</div>
+              <div style="font-size:12px;color:var(--primary);font-weight:600;">Untung: ${formatRp(trx.profit || 0)}</div>
+            </div>
+            <button class="btn-outline" onclick="reprintReceipt('${trx.id}')">Struk</button>
           </div>
-          <div class="p-meta">${h.items.map(i => `${i.name} (${i.qty}x)`).join(", ")}</div>
-          <div class="p-meta" style="margin-top:4px;">Bayar: ${formatRp(h.paid)} • Kembali: ${formatRp(h.change)}</div>
-          <button class="btn-outline" style="margin-top:8px;" onclick="reprintReceipt(${h.id})">Cetak Ulang Struk</button>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+            ${trx.items.map(i => `${i.name} (${i.qty})`).join(", ")}
+          </div>
         </div>
       `).join("");
-    }
+    };
 
     function exportCSV() {
-      if (!history.length) {
-        alert("Belum ada data transaksi untuk di-export.");
+      if (!window.history.length) {
+        alert("Belum ada transaksi untuk di-export.");
         return;
       }
-      const rows = [["Waktu", "Kasir", "Total", "Bayar", "Kembalian", "Rincian Barang"]];
-      history.forEach(h => {
-        const itemsText = h.items.map(i => `${i.name} (${i.qty}x @${i.price})`).join(" | ");
-        rows.push([h.time, h.cashier || "Kasir", h.total, h.paid, h.change, itemsText]);
+      let csv = "No,Waktu,Kasir,Barang,Total,Untung,Bayar,Kembalian\n";
+      window.history.forEach(trx => {
+        const itemsText = trx.items.map(i => `${i.name} x${i.qty}`).join(" | ");
+        csv += `"#${String(trx.id).slice(-6)}","${trx.time}","${trx.cashier}","${itemsText}",${trx.total},${trx.profit || 0},${trx.paid},${trx.change}\n`;
       });
-      const csv = rows.map(r => r.map(v => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "laporan-kasir-pertanian.csv";
+      a.download = "laporan-kasir-mjd.csv";
       a.click();
       URL.revokeObjectURL(url);
     }
-
-    // Jalankan pengecekan login saat web dibuka
-    checkSession();
   </script>
 </body>
 </html>
