@@ -626,11 +626,12 @@
           if (window.renderManageProducts) window.renderManageProducts();
         });
 
-        const qHist = query(collection(db, "history"), orderBy("id", "desc"));
-        unsubHistory = onSnapshot(qHist, (snap) => {
-          window.history = snap.docs.map(d => d.data());
-          if (window.renderHistory) window.renderHistory();
-        });
+       unsubHistory = onSnapshot(collection(db, "history"), (snap) => {
+  window.history = snap.docs
+    .map(d => d.data())
+    .sort((a, b) => (b.id || 0) - (a.id || 0));
+  if (window.renderHistory) window.renderHistory();
+});
       } else {
         window.activeCashierEmail = "";
         document.getElementById("loginScreen").classList.remove("hidden");
