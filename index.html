@@ -412,6 +412,7 @@
   </div>
 
   <!-- KONEKSI FIREBASE -->
+<!-- KONEKSI FIREBASE -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -434,6 +435,8 @@
     let unsubProducts = null;
     let unsubHistory = null;
     let unsubExpenses = null;
+    let unsubSession = null;
+    let isLoggingIn = false;
 
     window.doLogin = async function() {
       const email = document.getElementById("loginUser").value.trim();
@@ -442,14 +445,29 @@
       const btn = document.getElementById("btnLogin");
       btn.textContent = "Memeriksa...";
       btn.disabled = true;
+      isLoggingIn = true;
+
       try {
-        await signInWithEmailAndPassword(auth, email, pass);
+        const cred = await signInWithEmailAndPassword(auth, email, pass);
+
+        // Buat Session ID baru yang unik untuk perangkat ini
+        const mySessionId = Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem("mjd_session_id", mySessionId);
+
+        // Simpan ke Firestore (otomatis menendang perangkat lama)
+        await setDoc(doc(db, "sessions", cred.user.uid), {
+          sessionId: mySessionId,
+          email: cred.user.email,
+          updatedAt: Date.now()
+        });
+
         errEl.style.display = "none";
         document.getElementById("loginPass").value = "";
       } catch (e) {
         errEl.textContent = "Email atau password salah.";
         errEl.style.display = "block";
       } finally {
+        isLoggingIn = false;
         btn.textContent = "Masuk";
         btn.disabled = false;
       }
@@ -458,6 +476,7 @@
     window.doLogout = async function() {
       if (!confirm("Keluar dari akun kasir?")) return;
       if (window.stopScanner) window.stopScanner();
+      localStorage.removeItem("mjd_session_id");
       await signOut(auth);
     };
 
@@ -467,6 +486,20 @@
         document.getElementById("loginScreen").classList.add("hidden");
         document.getElementById("appWrapper").classList.remove("hidden");
         document.getElementById("activeUserText").textContent = "Aktif: " + user.email;
+
+        // Pantau apakah akun ini login di perangkat lain
+        unsubSession = onSnapshot(doc(db, "sessions", user.uid), (snap) => {
+          if (isLoggingIn || !snap.exists()) return;
+          const serverSessionId = snap.data().sessionId;
+          const localSessionId = localStorage.getItem("mjd_session_id");
+
+          if (localSessionId && serverSessionId && localSessionId !== serverSessionId) {
+            alert("Akun ini baru saja login di perangkat lain. Sesi di perangkat ini otomatis keluar.");
+            if (window.stopScanner) window.stopScanner();
+            localStorage.removeItem("mjd_session_id");
+            signOut(auth);
+          }
+        });
 
         unsubProducts = onSnapshot(collection(db, "products"), (snap) => {
           window.products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -496,6 +529,7 @@
         if (unsubProducts) unsubProducts();
         if (unsubHistory) unsubHistory();
         if (unsubExpenses) unsubExpenses();
+        if (unsubSession) unsubSession();
       }
     });
 
@@ -523,7 +557,7 @@
       await deleteDoc(doc(db, "expenses", String(id)));
     };
   </script>
-
+  
   <!-- LOGIKA APLIKASI KASIR -->
   <script>
     const STORE_NAME = "MANDIRI JAYA DIESEL";
